@@ -1,0 +1,133 @@
+
+
+
+
+
+
+
+
+
+แต่ library ต่างๆ ก็สร้าง error เองได้เหมือนกัน
+
+| Library      | Error                      |
+| ------------ | -------------------------- |
+| Mongoose     | CastError, ValidationError |
+| jsonwebtoken | JsonWebTokenError          |
+| MongoDB      | code 11000                 |
+
+
+library ต่างๆ จะสร้าง error object อัตโนมัติ พร้อม property ต่างๆ เช่น
+
+| property       | ใช้ทำอะไร              |
+| -------------- | ---------------------- |
+| `err.name`     | ชนิด error             |
+| `err.message`  | ข้อความ error          |
+| `err.code`     | รหัส error             |
+| `err.value`    | ค่าที่ทำให้ error      |
+| `err.errors`   | validation หลายตัว     |
+| `err.stack`    | ตำแหน่ง error          |
+| `err.keyValue` | field ที่ซ้ำใน MongoDB |
+
+
+
+
+
+-------------------------------------------------------------------------------------------------------------------------
+CastError
+เกิดตอน ObjectId ผิด
+
+ตัวอย่าง
+await User.findById('123')
+
+err ที่ Mongoose สร้าง
+
+{
+   name: 'CastError',
+   message: 'Cast to ObjectId failed',
+   value: '123',
+   path: '_id'
+}
+
+ใช้ได้แบบนี้
+
+err.name
+err.value
+err.path
+err.message
+
+-------------------------------------------------------------------------------------------------------------------------
+ValidationError
+เกิดตอน validation ไม่ผ่าน
+
+example:
+
+name: {
+   type: String,
+   required: true
+}
+
+
+แต่ user ไม่ส่ง name มา
+
+err จะประมาณนี้
+{
+   name: 'ValidationError',
+
+   errors: {
+      name: {
+         message: 'กรุณากรอกชื่อ'
+      },
+
+      email: {
+         message: 'email ไม่ถูกต้อง'
+      }
+   }
+}
+-------------------------------------------------------------------------------------------------------------------------
+Duplicate Key Error
+
+เช่น email ซ้ำ
+
+err จะมี
+{
+   code: 11000,
+
+   keyValue: {
+      email: 'test@gmail.com'
+   }
+}
+-------------------------------------------------------------------------------------------------------------------------
+Token ผิด
+jwt.verify(token, secret)
+ถ้า token มั่ว
+
+err
+{
+   name: 'JsonWebTokenError',
+   message: 'invalid token'
+}
+
+ถ้า token หมดอายุ
+{
+   name: 'TokenExpiredError',
+   message: 'jwt expired',
+   expiredAt: '2026-05-17'
+}
+-------------------------------------------------------------------------------------------------------------------------
+JavaScript Error ปกติ
+
+
+throw new Error('ผิดพลาด')
+
+err
+{
+   name: 'Error',
+   message: 'ผิดพลาด',
+   stack: '...'
+}
+
+
+stack คืออะไร
+err.stack
+บอกว่า error มาจากไฟล์ไหน บรรทัดไหน
+-------------------------------------------------------------------------------------------------------------------------

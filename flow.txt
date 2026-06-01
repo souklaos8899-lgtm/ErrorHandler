@@ -1,0 +1,96 @@
+┌─────────────────────────────────────────────────────────┐
+│                  Error Handling Flow                    │
+│                                                         │
+│  Request เข้ามา                                         │
+│       │                                                 │
+│       ▼                                                 │
+│  asyncHandler ห่อไว้                                    │
+│       │                                                 │
+│       ▼                                                 │
+│  Controller ทำงาน                                       │
+│       │                                                 │
+│  เกิด Error?                                            │
+│  ├── ไม่มี → ส่งข้อมูลกลับปกติ ✅                      │
+│  └── มี → next(error) → errorHandler จัดการ 🚨          │
+└─────────────────────────────────────────────────────────┘
+
+ขั้นที่ 1 — asyncHandler รับ request
+POST /api/todos
+{ "description": "ไม่มี title!" }
+        │
+        ▼
+asyncHandler ห่อ createTodo ไว้
+ถ้า error เกิดขึ้น → catch แล้วส่งไป next(error) อัตโนมัติ
+ไม่ต้องเขียน try/catch เอง!
+
+
+
+ขั้นที่ 2 — Controller ทำงาน
+createTodo พยายาม:
+Todo.create({ description: "ไม่มี title!" })
+        │
+        ▼
+Mongoose เช็ค Schema:
+title → required: true
+ไม่มี title! → ValidationError 🚨
+        │
+        ▼
+asyncHandler catch error
+        │
+        ▼
+next(error) → ส่งไป errorHandler
+
+
+
+
+
+ขั้นที่ 3 — errorHandler จัดการ
+errorHandler รับ error มา:
+err.name = "ValidationError"
+err.message = "title: กรุณากรอก title"
+        │
+        ▼
+เช็ค error type:
+
+CastError?     → ไม่ใช่ ข้ามไป
+DuplicateKey?  → ไม่ใช่ ข้ามไป
+ValidationError? → ใช่! ✅
+        │
+        ▼
+แปลง message ให้อ่านง่าย:
+"title: กรุณากรอก title"
+→ "กรุณากรอก title"
+        │
+        ▼
+ส่งกลับ:
+{
+  "success": false,
+  "message": "กรุณากรอก title"
+}
+Status: 400
+
+
+
+
+ตัวอย่าง Error แต่ละแบบ
+1. CastError
+   GET /api/todos/invalidid
+   → id ไม่ใช่ ObjectId
+   → "ไม่พบข้อมูล id: invalidid" 404
+
+2. ValidationError
+   POST /api/todos { }
+   → ไม่มี title
+   → "กรุณากรอก title" 400
+
+3. DuplicateKey
+   POST /api/users email ซ้ำ
+   → "email นี้มีในระบบแล้ว" 400
+
+4. 404 Route ไม่มี
+   GET /api/somethingwrong
+   → "ไม่พบ route: /api/somethingwrong" 404
+
+5. JWT Error
+   Token ผิด/หมดอายุ
+   → "Token ไม่ถูกต้อง" 401
